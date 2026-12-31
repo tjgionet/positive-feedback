@@ -1,8 +1,10 @@
 // The rules the owner liked, on made-up sound. One test for each promise; the ones about the page are in page.spec.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULTS, Guide, centsBetween, listen, type Settings } from "../../src/engine.ts";
+import { Guide, centsBetween, listen, type Settings } from "../../src/engine.ts";
 
+/** Settings of the test's own, so that where a setting starts may change. */
+const SET: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6 };
 const RATE = 48_000, N = 8192, STEP = 0.1;
 let seed = 7;
 const random = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823 - 1; };
@@ -12,7 +14,7 @@ const noise = (loud: number) => Float32Array.from({ length: N }, () => loud * ra
 const heardIn = (sound: Float32Array) => listen(sound, RATE, undefined);
 const QUIET = { hz: undefined, db: -70 }, on = (hz: number) => ({ hz, db: -10 });
 
-const guide = (o: Partial<Settings> = {}) => { const g = new Guide({ ...DEFAULTS, ...o }); g.lock(); return g; };
+const guide = (o: Partial<Settings> = {}) => { const g = new Guide({ ...SET, ...o }); g.lock(); return g; };
 function run(g: Guide, seconds: number, heard: { hz: number | undefined; db: number }, each: () => void = () => {}) { for (let i = 0; i < Math.round(seconds / STEP); i++) { g.step(STEP, heard); each(); } }
 const near = (got: number | undefined, want: number, cents = 3) => assert.ok(got !== undefined && Math.abs(centsBetween(want, got)) <= cents, `${got} Hz is not ${want} Hz`);
 /** Seconds until something is so. */
@@ -28,7 +30,7 @@ test("[J-1#1] The tone starts only after one clear pitch above the threshold for
   }
   const never = (name: string, next: (i: number) => { hz: number | undefined; db: number }) => { const g = guide(); for (let i = 0; i < 600; i++) { g.step(STEP, next(i)); assert.equal(g.phase, "listening", name); } };
   const faint = heardIn(voices(220, 0.03)), loud = heardIn(noise(0.8)), a = heardIn(voices(220)), b = heardIn(voices(262));
-  assert.ok(faint.db < DEFAULTS.thresholdDb && loud.db > DEFAULTS.thresholdDb);
+  assert.ok(faint.db < SET.thresholdDb && loud.db > SET.thresholdDb);
   never("a chant under the threshold", () => faint);
   never("loud noise with no pitch", () => loud);
   never("a pitch that changes every 2 seconds", (i) => i % 40 < 20 ? a : b);
@@ -67,13 +69,13 @@ test("[J-1#4] The tone always fades in from silence and out to silence, over the
 
 test("[J-1#6] The tone fades out when the room is quiet, or has no clear pitch, for the set time, and not before", () => {
   const unclear = heardIn(noise(0.8)), faint = heardIn(voices(220, 0.03));
-  assert.ok(unclear.db > DEFAULTS.thresholdDb && unclear.hz === undefined && faint.db < DEFAULTS.thresholdDb && faint.hz !== undefined);
+  assert.ok(unclear.db > SET.thresholdDb && unclear.hz === undefined && faint.db < SET.thresholdDb && faint.hz !== undefined);
   for (const quietS of [2, 6]) for (const [name, room] of [["quiet", QUIET], ["no clear pitch", unclear], ["a chant under the threshold", faint]] as const) {
     const g = guide({ quietS }); run(g, 10, on(220));
     for (let i = 0; i < 5; i++) { run(g, quietS - 0.5, room); assert.equal(g.phase, "sounding", `${name}: a breath stopped it`); run(g, 1, on(220)); }
     const took = until(g, room, () => g.phase === "fading");
     assert.ok(Math.abs(took - quietS) <= 0.15, `${name}: faded after ${took} s, not ${quietS}`);
-    run(g, DEFAULTS.fadeS + 0.2, room); assert.deepEqual([g.level, g.phase], [0, "listening"]);
+    run(g, SET.fadeS + 0.2, room); assert.deepEqual([g.level, g.phase], [0, "listening"]);
   }
 });
 

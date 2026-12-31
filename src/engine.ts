@@ -9,7 +9,7 @@ export interface Settings {
   /** Seconds the room may be under the threshold, or without a clear pitch, before the tone fades out. */ quietS: number;
 }
 /** What the owner chose in the trial of 2026-12-31. */
-export const DEFAULTS: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6 };
+export const DEFAULTS: Settings = { thresholdDb: -50, commitS: 3, holdS: 7, glideCentsPerS: 50, fadeS: 3, quietS: 6 };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 
@@ -63,10 +63,13 @@ export function pitchOf(x: Float32Array, rate: number): number | undefined {
 }
 
 export interface Heard { hz: number | undefined; db: number }
+/** A speaker adds faint overtones to the tone. What is this far under the tone, as the microphone hears it, is the speaker and not voices. */
+const SPEAKER_DB = -28;
 /** What the voices do: the sound without the tone the guide is playing. */
 export function listen(x: Float32Array, rate: number, playing: number | undefined): Heard {
   const room = playing !== undefined ? withoutTone(x, rate, playing) : x;
-  return { hz: pitchOf(room, rate), db: levelDb(room) };
+  const db = levelDb(room), speaker = playing !== undefined && db < levelDb(x) + SPEAKER_DB;
+  return { hz: speaker ? undefined : pitchOf(room, rate), db };
 }
 
 export type Phase = "dormant" | "listening" | "sounding" | "fading";

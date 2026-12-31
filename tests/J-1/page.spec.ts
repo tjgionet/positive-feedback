@@ -26,10 +26,12 @@ async function enter(page: Page, saved: Record<string, number>) {
     AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
       const to = a[0];
       if (to instanceof AudioDestinationNode) {
-        const tap = (this.context as AudioContext).createMediaStreamDestination(), { context, mix, out } = enterAir(), half = context.createGain();
+        const tap = (this.context as AudioContext).createMediaStreamDestination(), { context, mix, out } = enterAir(), half = context.createGain(), speaker = context.createWaveShaper();
+        // A speaker is not perfect: it adds an overtone of a fiftieth of the tone.
+        speaker.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1; return x + 0.02 * (2 * x * x - 1); });
         connect.call(this, tap);
         const back = context.createMediaStreamSource(tap.stream); half.gain.value = 0.5;
-        connect.call(back, out); connect.call(back, half); connect.call(half, mix);
+        connect.call(back, out); connect.call(back, speaker); connect.call(speaker, half); connect.call(half, mix);
       }
       return connect.apply(this, a);
     } as typeof AudioNode.prototype.connect;
@@ -53,7 +55,7 @@ const set = (page: Page, name: string, value: number) => page.locator(`[data-set
 const QUICK = { thresholdDb: -30, commitS: 1, holdS: 2, glideCentsPerS: 100, fadeS: 0.5, quietS: 1.5 };
 
 test("[J-1#3] The guide takes its own tone out of what it hears: only voices move it or keep it going", async ({ page }) => {
-  const r = await enter(page, QUICK);
+  const r = await enter(page, { ...QUICK, thresholdDb: -50 });
   await r.sing(196); await lock(page); await phase(page, "Holding the tone");
   await expect.poll(r.peak).toBeGreaterThan(0.9);
   // Its own tone is now the loudest thing in the room, and the voices go elsewhere: it follows them.
