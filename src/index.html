@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Resonance guide trial</title>
+<title>Resonance guide</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <style>
@@ -32,7 +32,7 @@ select{font:inherit;width:100%;min-height:48px;margin-top:8px;padding:8px;border
 </head>
 <body>
 <main>
-<h1>Resonance guide trial</h1>
+<h1>Resonance guide</h1>
 <section id="now">
   <div id="phase" role="status">Unlocked</div>
   <div class="hz"><span id="playing">–</span></div>
@@ -44,21 +44,17 @@ select{font:inherit;width:100%;min-height:48px;margin-top:8px;padding:8px;border
 <dl><div><dt>Heard</dt><dd id="heard">no clear pitch</dd></div><div><dt>Heard against played</dt><dd id="off">–</dd></div><div><dt>Room level</dt><dd id="db">–</dd></div><div><dt>Output</dt><dd id="output">0%</dd></div></dl>
 
 <h2>Before you start</h2>
-<p class="soft">The tone plays at full output, so turn the speaker down first. Then check the sound.</p>
-<button id="check" type="button">Check the sound</button>
-<p id="checked" role="status" style="margin-top:12px"></p>
+<p class="soft">The tone plays at full output, so turn the speaker down first.</p>
 <label>Microphone<small>Do not choose a Bluetooth speaker's own microphone: it makes the speaker sound poor.</small><select id="mic"><option value="">The computer's choice</option></select></label>
 
-<h2>What is still open</h2>
-<p class="soft">Change these while it runs. They are kept in this browser.</p>
-<label>The guide's own tone<small>Heard back through the microphone.</small><select data-setting="own"><option value="hear">Counts as the room</option><option value="ignore">Is recognised, so only voices keep it going or move it</option></select></label>
-<label>Loud, with no clear pitch<select data-setting="unclear"><option value="hold">Keep the last tone</option><option value="fade">Fade out</option></select></label>
+<h2>Settings</h2>
+<p class="soft">You can change these while the tone plays. They are kept in this browser.</p>
 <label>Threshold <output></output><small>Quieter than this is ignored. It is the mark on the level bar.</small><input type="range" data-setting="thresholdDb" min="-80" max="-10" step="1"></label>
 <label>Wait before the tone starts <output></output><input type="range" data-setting="commitS" min="1" max="15" step="0.5"></label>
 <label>Wait before it follows a new pitch <output></output><input type="range" data-setting="holdS" min="2" max="60" step="1"></label>
 <label>How fast it moves <output></output><small>100 cents is a semitone.</small><input type="range" data-setting="glideCentsPerS" min="1" max="100" step="1"></label>
 <label>Fade in and out <output></output><input type="range" data-setting="fadeS" min="0.5" max="20" step="0.5"></label>
-<label>Quiet before it fades out <output></output><small>Long enough for the chanters to breathe.</small><input type="range" data-setting="quietS" min="0.5" max="20" step="0.5"></label>
+<label>Quiet before it fades out <output></output><small>Or with no clear pitch. Long enough for the chanters to breathe.</small><input type="range" data-setting="quietS" min="0.5" max="20" step="0.5"></label>
 <p><button id="copy" type="button">Copy my settings</button> <button id="reset" type="button">Put them back</button> <span id="copied" role="status"></span></p>
 </main>
 <script type="module" src="/main.ts"></script>

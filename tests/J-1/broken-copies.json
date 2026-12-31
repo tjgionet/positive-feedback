@@ -1,0 +1,92 @@
+[
+  {
+    "criterion": "J-1#1",
+    "path": "src/engine.ts",
+    "from": "this.steady(s.commitS, 0.9)",
+    "to": "this.steady(1, 0.9)"
+  },
+  {
+    "criterion": "J-1#1",
+    "path": "src/engine.ts",
+    "from": "loud = heard.db >= s.thresholdDb",
+    "to": "loud = heard.db >= -100"
+  },
+  {
+    "criterion": "J-1#2",
+    "path": "src/engine.ts",
+    "from": "this.steady(s.holdS, 0.7)",
+    "to": "this.steady(2, 0.7)"
+  },
+  {
+    "criterion": "J-1#2",
+    "path": "src/engine.ts",
+    "from": "Math.min(50, Math.max(10, move / 2))",
+    "to": "Math.max(1e9, move)"
+  },
+  {
+    "criterion": "J-1#2",
+    "path": "src/engine.ts",
+    "from": "Math.max(-most, Math.min(most, off))",
+    "to": "(most > 0 ? off : 0)"
+  },
+  {
+    "criterion": "J-1#3",
+    "path": "src/main.ts",
+    "from": "guide.level > 0 ? guide.hz : undefined",
+    "to": "undefined"
+  },
+  {
+    "criterion": "J-1#4",
+    "path": "src/engine.ts",
+    "from": "this.level = Math.min(1, this.level + fade);",
+    "to": "this.level = 1;"
+  },
+  {
+    "criterion": "J-1#4",
+    "path": "src/engine.ts",
+    "from": "this.level = Math.max(0, this.level - fade);",
+    "to": "this.level = 0;"
+  },
+  {
+    "criterion": "J-1#5",
+    "path": "src/main.ts",
+    "from": "to(gain.gain, guide.level);",
+    "to": "to(gain.gain, guide.level * 0.5);"
+  },
+  {
+    "criterion": "J-1#6",
+    "path": "src/engine.ts",
+    "from": "!loud || heard.hz === undefined ?",
+    "to": "!loud ?"
+  },
+  {
+    "criterion": "J-1#6",
+    "path": "src/engine.ts",
+    "from": "this.quiet >= s.quietS",
+    "to": "this.quiet >= 1"
+  },
+  {
+    "criterion": "J-1#7",
+    "path": "src/engine.ts",
+    "from": "this.level = Math.max(0, this.level - fade);",
+    "to": "if (this.steady(s.commitS, 0.9) !== undefined) { this.phase = \"sounding\"; return; }\n      this.level = Math.max(0, this.level - fade);"
+  },
+  {
+    "criterion": "J-1#8",
+    "path": "src/main.ts",
+    "from": "if (guide.phase === \"dormant\") rest(0);",
+    "to": ""
+  },
+  {
+    "criterion": "J-1#9",
+    "path": "src/main.ts",
+    "from": "settings[k] = Number(c.value);",
+    "to": "void settings[k];"
+  },
+  {
+    "criterion": "J-1#9",
+    "path": "src/main.ts",
+    "from": "localStorage.setItem(KEY, JSON.stringify(settings)); show();",
+    "to": "show();"
+  }
+]

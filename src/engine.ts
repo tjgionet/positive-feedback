@@ -1,5 +1,4 @@
-// The trial's rules, with no browser in them: what pitch the microphone hears, and what tone the guide plays.
-// Every number the owner has not settled yet is a setting.
+// The guide's rules, with no browser in them: what pitch the voices hold, and what tone the guide plays.
 
 export interface Settings {
   thresholdDb: number;
@@ -7,12 +6,10 @@ export interface Settings {
   /** Seconds a new pitch must hold before the tone follows it. */ holdS: number;
   /** How fast the tone moves: 100 cents is a semitone. */ glideCentsPerS: number;
   fadeS: number;
-  /** Seconds the room may be under the threshold before the tone fades out. */ quietS: number;
-  /** What a loud room with no clear pitch does to the tone. */ unclear: "hold" | "fade";
-  /** Whether the guide's own tone, back through the microphone, counts as the room. */ own: "hear" | "ignore";
+  /** Seconds the room may be under the threshold, or without a clear pitch, before the tone fades out. */ quietS: number;
 }
 /** What the owner chose in the trial of 2026-12-31. */
-export const DEFAULTS: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6, unclear: "fade", own: "ignore" };
+export const DEFAULTS: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6 };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 
@@ -66,8 +63,9 @@ export function pitchOf(x: Float32Array, rate: number): number | undefined {
 }
 
 export interface Heard { hz: number | undefined; db: number }
-export function listen(x: Float32Array, rate: number, own: Settings["own"], playing: number | undefined): Heard {
-  const room = own === "ignore" && playing !== undefined ? withoutTone(x, rate, playing) : x;
+/** What the voices do: the sound without the tone the guide is playing. */
+export function listen(x: Float32Array, rate: number, playing: number | undefined): Heard {
+  const room = playing !== undefined ? withoutTone(x, rate, playing) : x;
   return { hz: pitchOf(room, rate), db: levelDb(room) };
 }
 
@@ -90,14 +88,21 @@ export class Guide {
   lock() { this.locked = true; if (this.phase === "dormant") { this.phase = "listening"; this.readings = []; } }
   unlock() { this.locked = false; this.phase = this.level > 0 ? "fading" : "dormant"; if (this.level === 0) this.hz = this.target = undefined; }
 
-  /** The pitch the room has kept to for so many seconds, or undefined. share is how much of that time must have a clear pitch. */
+  /**
+   * The pitch the room has kept to for so many seconds, or undefined. share is how much of that time must have a clear pitch.
+   * It must be there from the start of that time, not only for most of it. A few cents are tuning, not a new pitch.
+   */
   private steady(seconds: number, share: number): number | undefined {
     const since = this.now - seconds, first = this.readings[0];
     if (first === undefined || first.at > since + 0.25) return undefined;
     const all = this.readings.filter((r) => r.at >= since), clear = all.flatMap((r) => r.cents ?? []).sort((a, b) => a - b);
     if (clear.length < all.length * share) return undefined;
     const middle = clear[Math.floor(clear.length / 2)]!;
-    return clear.filter((c) => Math.abs(c - middle) <= 50).length >= clear.length * 0.85 ? 2 ** (middle / 1200) : undefined;
+    if (clear.filter((c) => Math.abs(c - middle) <= 50).length < clear.length * 0.85) return undefined;
+    const around = this.readings.filter((r) => Math.abs(r.at - since) <= 0.5), start = around.flatMap((r) => r.cents ?? []).sort((a, b) => a - b);
+    if (start.length <= around.length / 2) return undefined;
+    const move = this.target === undefined ? 100 : Math.abs(middle - 1200 * Math.log2(this.target));
+    return Math.abs(start[Math.floor(start.length / 2)]! - middle) <= Math.min(50, Math.max(10, move / 2)) ? 2 ** (middle / 1200) : undefined;
   }
 
   step(seconds: number, heard: Heard) {
@@ -112,7 +117,7 @@ export class Guide {
       if (hz !== undefined && loud) { this.hz = this.target = hz; this.quiet = 0; this.phase = "sounding"; }
     } else if (this.phase === "sounding") {
       this.level = Math.min(1, this.level + fade);
-      this.quiet = !loud || (s.unclear === "fade" && heard.hz === undefined) ? this.quiet + seconds : 0;
+      this.quiet = !loud || heard.hz === undefined ? this.quiet + seconds : 0;
       if (this.quiet >= s.quietS) { this.phase = "fading"; return; }
       this.target = this.steady(s.holdS, 0.7) ?? this.target;
       const off = centsBetween(this.hz!, this.target!), most = s.glideCentsPerS * seconds;
