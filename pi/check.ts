@@ -1,0 +1,47 @@
+// node pi/check.ts: the phone's page against a real guide page, on this computer, without sound.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, devices } from "@playwright/test";
+const dir = mkdtempSync(join(tmpdir(), "phone-")), GUIDE = "http://127.0.0.1:4273", PHONE = "http://127.0.0.1:8280";
+execFileSync("node", [join(import.meta.dirname, "build.ts"), dir]);
+const start = () => spawn("python3", [join(dir, "server.py")], { env: { ...process.env, QUIET: "1", LOCAL_PORT: "4273", PHONE_PORT: "8280" }, stdio: "inherit" });
+const up = async () => { for (let i = 0; i < 50; i++) { try { await fetch(PHONE); return; } catch { await new Promise((r) => setTimeout(r, 100)); } } throw new Error("the server did not start"); };
+const until = async (what: string, f: () => Promise<boolean>, ms = 12_000) => { const t = Date.now(); while (!(await f())) { if (Date.now() - t > ms) throw new Error(`not so: ${what}`); await new Promise((r) => setTimeout(r, 100)); } console.log(`ok  ${what}`); };
+let server = start();
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+try {
+  await up(); const pin = readFileSync(join(dir, "pin"), "utf8"); assert.match(pin, /^\d{6}$/); assert.equal(statSync(join(dir, "pin")).mode & 0o777, 0o600);
+  const post = (path: string, body: unknown, headers = {}) => fetch(PHONE + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  assert.equal((await fetch(`${PHONE}/state`)).status, 401); assert.equal((await post("/ask", { lock: true })).status, 401); assert.equal((await post("/ask", { lock: true }, { cookie: "guide=" + "a".repeat(43) })).status, 401);
+  for (const p of ["/pin/", "/server.py", "/../pin", "/agent/now", "/agent/next?after=0", "/site/main.js"]) assert.equal((await fetch(PHONE + p)).status, 404, p);
+  assert.equal((await post("/agent/state", {})).status, 404); console.log("ok  without the PIN nothing is told or done, and no file or inner address is served");
+  const errors: string[] = [], open = async (o = {}) => { const p = await (await browser.newContext(o)).newPage(); p.on("pageerror", (e) => errors.push(e.message)); return p; };
+  const guide = await open(); await guide.goto(GUIDE);
+  const enter = async () => { const p = await open(devices["Pixel 7"]); await p.goto(PHONE); await p.getByLabel("PIN").fill(pin); await p.getByRole("button", { name: "Open" }).click(); await p.locator("#guide").waitFor(); return p; };
+  const one = await enter(), two = await enter(), phase = (p: typeof one) => p.locator("#phase").textContent();
+  const button = (p: typeof one, name: string) => p.getByRole("button", { name, exact: true });
+  await until("a phone shows the guide unlocked", async () => (await phase(one)) === "Unlocked" && await button(one, "Lock").isEnabled());
+  await button(one, "Lock").click();
+  await until("lock on one phone locks the guide, and both phones show it", async () => (await phase(guide)) !== "Unlocked" && await button(one, "Unlock").isEnabled() && await button(two, "Unlock").isEnabled());
+  await button(two, "Unlock").click();
+  await until("the last press wins", async () => (await phase(guide)) === "Unlocked" && await button(one, "Lock").isEnabled());
+  assert.equal(await one.locator("#settings label").count(), 7);
+  const fade = one.locator('[data-name="fadeS"] input'); await fade.fill("8");
+  await until("a setting changes in the guide and on the other phone", async () => (await guide.locator('[data-setting="fadeS"]').inputValue()) === "8" && (await two.locator('[data-name="fadeS"] output').textContent()) === "8 s");
+  assert.equal(await one.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await one.screenshot({ path: process.argv[2] ?? join(dir, "phone.png"), fullPage: true });
+  await button(one, "Lock").click(); await until("locked again", async () => (await phase(guide)) !== "Unlocked" && await button(two, "Unlock").isEnabled());
+  await one.context().close(); await two.context().setOffline(true); await until("a phone with no connection says so", async () => (await phase(two)) === "No connection to the Pi");
+  assert.notEqual(await phase(guide), "Unlocked"); console.log("ok  the guide goes on when phones are gone"); await two.context().setOffline(false);
+  await until("and the phone comes back", async () => await button(two, "Unlock").isEnabled());
+  server.kill(); await new Promise((r) => setTimeout(r, 500)); assert.notEqual(await phase(guide), "Unlocked"); server = start(); await up();
+  await until("after the server restarts, the PIN is asked for", async () => two.locator("#enter").isVisible());
+  const again = await enter(); await until("and the guide is still locked and can be unlocked", async () => await button(again, "Unlock").isEnabled()); await button(again, "Unlock").click(); await until("unlocked", async () => (await phase(guide)) === "Unlocked");
+  await guide.reload(); await new Promise((r) => setTimeout(r, 2500)); assert.equal(await phase(guide), "Unlocked"); console.log("ok  a guide that starts again starts unlocked");
+  await guide.close(); await until("a phone says when the guide is not running", async () => (await phase(again)) === "The guide is not running on the Pi");
+  const codes: number[] = []; for (let i = 0; i < 7; i++) codes.push((await post("/pin", { pin: i === 6 ? pin : "nope" })).status); assert.deepEqual(codes, [403, 403, 403, 403, 403, 429, 429]);
+  assert.ok(await button(again, "Unlock").or(button(again, "Lock")).isVisible()); console.log("ok  five wrong PINs close the door for a while, not to a phone already in");
+  assert.deepEqual(errors, []);
+} finally { await browser.close(); server.kill(); rmSync(dir, { recursive: true, force: true }); }

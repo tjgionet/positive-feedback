@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Resonance guide</title><link rel="stylesheet" href="/phone.css"></head>
+<body><main>
+<h1>Resonance guide</h1>
+<form id="enter" hidden><label for="pin">PIN</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" required><button>Open</button><p id="refused" role="alert"></p></form>
+<div id="guide" hidden>
+<section><div id="phase" role="status">Connecting</div><div class="hz"><span id="playing">–</span></div><div class="soft">Hz playing</div></section>
+<button id="lock" type="button" disabled>Lock</button><p id="problem" role="alert"></p>
+<dl><div><dt>Heard</dt><dd id="heard">–</dd></div><div><dt>Room level</dt><dd id="room">–</dd></div><div><dt>Output</dt><dd id="output">–</dd></div></dl>
+<h2>Settings</h2><p class="soft">They change at once, also while the tone plays.</p><div id="settings"></div>
+</div></main><script type="module" src="/phone.js"></script></body></html>
