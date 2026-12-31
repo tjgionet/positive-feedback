@@ -52,7 +52,7 @@ const lock = (page: Page) => page.getByRole("button", { name: "Lock", exact: tru
 const playing = async (page: Page) => Number(await page.locator("#playing").textContent());
 const cents = (from: number, to: number) => 1200 * Math.log2(to / from);
 const set = (page: Page, name: string, value: number) => page.locator(`[data-setting="${name}"]`).fill(String(value));
-const QUICK = { thresholdDb: -30, commitS: 1, holdS: 2, glideCentsPerS: 100, fadeS: 0.5, quietS: 1.5 };
+const QUICK = { thresholdDb: -30, commitS: 1, holdS: 2, returnS: 1, glideCentsPerS: 100, fadeS: 0.5, quietS: 1.5 };
 
 test("[J-1#3] The guide takes its own tone out of what it hears: only voices move it or keep it going", async ({ page }) => {
   const r = await enter(page, { ...QUICK, thresholdDb: -50 });
@@ -79,7 +79,7 @@ test("[J-1#5] Outside a fade the tone plays at full output, and nothing in the p
   await expect(page.locator("#output")).toHaveText("100%");
   // Every control at both of its ends, and the tone is as loud as it was. The threshold's upper end would end the tone.
   const names = await page.locator("[data-setting]").evaluateAll((all) => all.map((c) => (c as HTMLElement).dataset["setting"]!));
-  expect(names.sort()).toEqual(["commitS", "fadeS", "glideCentsPerS", "holdS", "quietS", "thresholdDb"]);
+  expect(names.sort()).toEqual(["commitS", "fadeS", "glideCentsPerS", "holdS", "quietS", "returnS", "thresholdDb"]);
   await expect(page.locator("input, select")).toHaveCount(names.length + 1);
   for (const name of names.filter((n) => n !== "thresholdDb" && n !== "quietS")) for (const end of ["min", "max"]) {
     await set(page, name, Number(await page.locator(`[data-setting="${name}"]`).getAttribute(end))); await page.waitForTimeout(250);
@@ -114,11 +114,15 @@ test("[J-1#9] Every number can be changed in the page while the tone plays, take
   await set(page, "fadeS", 4); await set(page, "thresholdDb", -10); await r.sing(220, 0.1);
   await page.waitForTimeout(1500); await phase(page, "Holding the tone");
   await set(page, "quietS", 1); await phase(page, "Fading out");
+  // The return wait: with a long one the same voices do not stop the fade, with a short one they do.
+  await set(page, "returnS", 10); await set(page, "thresholdDb", -40); await page.waitForTimeout(1500); await phase(page, "Fading out");
+  await set(page, "returnS", 1); await phase(page, "Holding the tone");
+  await set(page, "thresholdDb", -10); await phase(page, "Fading out");
   const began = Date.now(); await phase(page, "Listening for a steady pitch"); expect(Date.now() - began).toBeGreaterThan(2500);
   // The start wait: with the longest one the same voices do not start it, with the shortest they do.
   await set(page, "commitS", 15); await set(page, "thresholdDb", -40); await page.waitForTimeout(3000); await phase(page, "Listening for a steady pitch");
   await set(page, "commitS", 1); await phase(page, "Holding the tone");
-  const want = { thresholdDb: "-40", commitS: "1", holdS: "2", glideCentsPerS: "100", fadeS: "4", quietS: "1" };
+  const want = { thresholdDb: "-40", commitS: "1", holdS: "2", returnS: "1", glideCentsPerS: "100", fadeS: "4", quietS: "1" };
   await page.reload();
   for (const [name, value] of Object.entries(want)) await expect(page.locator(`[data-setting="${name}"]`)).toHaveValue(value);
 });

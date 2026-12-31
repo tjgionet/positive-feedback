@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { Guide, centsBetween, listen, type Settings } from "../../src/engine.ts";
 
 /** Settings of the test's own, so that where a setting starts may change. */
-const SET: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6 };
+const SET: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, returnS: 1, glideCentsPerS: 5, fadeS: 3, quietS: 6 };
 const RATE = 48_000, N = 8192, STEP = 0.1;
 let seed = 7;
 const random = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823 - 1; };
@@ -79,14 +79,29 @@ test("[J-1#6] The tone fades out when the room is quiet, or has no clear pitch, 
   }
 });
 
-test("[J-1#7] Voices that come back during a fade out wait for it to end, and the tone then starts from silence", () => {
-  const g = guide({ fadeS: 10, commitS: 2 }); run(g, 20, on(220));
-  until(g, QUIET, () => g.phase === "fading");
-  const levels: number[] = [g.level];
-  until(g, on(196), () => { levels.push(g.level); return g.phase === "sounding"; });
-  assert.equal(levels.at(-1), 0);
-  for (let i = 1; i < levels.length; i++) assert.ok(levels[i]! <= levels[i - 1]!, "it rose before the fade had ended");
-  assert.ok(levels.length * STEP >= 11.8, "it started without the start wait after the fade");
-  near(g.hz, 196, 0.1);
-  run(g, 0.1, on(196)); assert.ok(g.level > 0 && g.level < 0.05);
+test("[J-1#7] Voices that hold a pitch for the return wait stop a fade out: the tone rises from where it was and moves at its speed", () => {
+  for (const returnS of [1, 3]) for (const cents of [0, 300]) {
+    const g = guide({ fadeS: 20, holdS: 60, returnS }), now = 220 * 2 ** (cents / 1200); run(g, 80, on(220));
+    until(g, QUIET, () => g.phase === "fading"); run(g, 2, QUIET);
+    // A cough, or a voice shorter than the wait, does not stop it.
+    run(g, returnS - 0.5, on(now)); run(g, 0.5, QUIET); assert.equal(g.phase, "fading");
+    let level = g.level, hz = g.hz!, lowest = 1;
+    const took = until(g, on(now), () => { lowest = Math.min(lowest, g.level); return g.phase === "sounding"; });
+    assert.ok(took >= returnS - 0.15 && took <= returnS + 0.6, `it came back after ${took} s, not ${returnS}`);
+    assert.ok(lowest > 0.2, "it went to silence first");
+    level = g.level;
+    run(g, 80, on(now), () => {
+      assert.ok(g.level >= level && g.level - level <= STEP / 20 + 1e-9, "the level fell or jumped");
+      assert.ok(Math.abs(centsBetween(hz, g.hz!)) <= SET.glideCentsPerS * STEP + 1e-6, "the pitch jumped");
+      level = g.level; hz = g.hz!;
+    });
+    assert.equal(g.level, 1); near(g.hz, now, 0.5);
+  }
+  // Nothing stops the fade after unlocking, also when someone locks it again meanwhile.
+  for (const again of [false, true]) {
+    const g = guide({ fadeS: 10 }); run(g, 20, on(220)); g.unlock(); run(g, 1, on(220)); if (again) g.lock();
+    let level = g.level;
+    while (g.level > 0) { g.step(STEP, on(220)); assert.ok(g.level < level, "the fade was interrupted"); level = g.level; }
+    assert.equal(g.phase, again ? "listening" : "dormant");
+  }
 });

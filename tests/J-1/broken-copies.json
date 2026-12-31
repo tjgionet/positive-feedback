@@ -74,8 +74,32 @@
   {
     "criterion": "J-1#7",
     "path": "src/engine.ts",
-    "from": "this.level = Math.max(0, this.level - fade);",
-    "to": "if (this.steady(s.commitS, 0.9) !== undefined) { this.phase = \"sounding\"; return; }\n      this.level = Math.max(0, this.level - fade);"
+    "from": "if (back !== undefined && loud) {",
+    "to": "if (back !== undefined && loud && s.returnS < 0) {"
+  },
+  {
+    "criterion": "J-1#7",
+    "path": "src/engine.ts",
+    "from": "this.steady(s.returnS, 0.9)",
+    "to": "this.steady(0.3, 0.9)"
+  },
+  {
+    "criterion": "J-1#7",
+    "path": "src/engine.ts",
+    "from": "this.leaving = this.level > 0;",
+    "to": "this.leaving = false;"
+  },
+  {
+    "criterion": "J-1#7",
+    "path": "src/engine.ts",
+    "from": "this.target = back; this.quiet = 0;",
+    "to": "this.hz = this.target = back; this.quiet = 0;"
+  },
+  {
+    "criterion": "J-1#7",
+    "path": "src/engine.ts",
+    "from": "this.readings = this.readings.filter((r) => r.at >= this.now - s.returnS);",
+    "to": ""
   },
   {
     "criterion": "J-1#8",

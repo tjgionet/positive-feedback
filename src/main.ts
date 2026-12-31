@@ -14,7 +14,7 @@ function read(): Settings {
 }
 const settings = read(), guide = new Guide(settings);
 
-const UNIT: Record<keyof Settings, string> = { thresholdDb: "dB", commitS: "s", holdS: "s", glideCentsPerS: "cents/s", fadeS: "s", quietS: "s" };
+const UNIT: Record<keyof Settings, string> = { thresholdDb: "dB", commitS: "s", holdS: "s", returnS: "s", glideCentsPerS: "cents/s", fadeS: "s", quietS: "s" };
 const controls = [...document.querySelectorAll<HTMLInputElement>("[data-setting]")];
 function show() {
   for (const c of controls) {

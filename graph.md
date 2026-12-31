@@ -6,7 +6,7 @@ The product's PRD graph. Status is a cache: the factory's proof query decides wh
 
 | ID | Outcome | Factory outcome |
 |---|---|---|
-| [PRD-001](prd/PRD-001-resonance-guide.md) | Resonance Guide, from the version the owner liked | outcomes/resonance-guide.md |
+| [PRD-001](prd/PRD-001-resonance-guide.md) | Resonance Guide, from the version the owner liked | outcomes/resonance-guide-v2.md |
 
 ## Jobs
 

@@ -4,12 +4,13 @@ export interface Settings {
   thresholdDb: number;
   /** Seconds a pitch must hold before the tone starts. */ commitS: number;
   /** Seconds a new pitch must hold before the tone follows it. */ holdS: number;
+  /** Seconds a pitch must hold to stop a fade out. */ returnS: number;
   /** How fast the tone moves: 100 cents is a semitone. */ glideCentsPerS: number;
   fadeS: number;
   /** Seconds the room may be under the threshold, or without a clear pitch, before the tone fades out. */ quietS: number;
 }
 /** What the owner chose in the trial of 2026-12-31. */
-export const DEFAULTS: Settings = { thresholdDb: -50, commitS: 3, holdS: 7, glideCentsPerS: 50, fadeS: 3, quietS: 6 };
+export const DEFAULTS: Settings = { thresholdDb: -50, commitS: 3, holdS: 7, returnS: 1, glideCentsPerS: 50, fadeS: 3, quietS: 6 };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 
@@ -82,6 +83,8 @@ export class Guide {
   /** 0 is silence, 1 is full output. It moves only in a fade. */
   level = 0;
   private locked = false;
+  /** The fade out that unlocking began: voices do not stop it. */
+  private leaving = false;
   private now = 0;
   private quiet = 0;
   private readings: { at: number; cents: number | undefined }[] = [];
@@ -89,7 +92,7 @@ export class Guide {
   constructor(settings: Settings) { this.settings = settings; }
 
   lock() { this.locked = true; if (this.phase === "dormant") { this.phase = "listening"; this.readings = []; } }
-  unlock() { this.locked = false; this.phase = this.level > 0 ? "fading" : "dormant"; if (this.level === 0) this.hz = this.target = undefined; }
+  unlock() { this.locked = false; this.leaving = this.level > 0; this.phase = this.level > 0 ? "fading" : "dormant"; if (this.level === 0) this.hz = this.target = undefined; }
 
   /**
    * The pitch the room has kept to for so many seconds, or undefined. share is how much of that time must have a clear pitch.
@@ -112,7 +115,7 @@ export class Guide {
     const s = this.settings, fade = seconds / Math.max(s.fadeS, 0.05), loud = heard.db >= s.thresholdDb;
     this.now += seconds;
     this.readings.push({ at: this.now, cents: loud && heard.hz !== undefined ? 1200 * Math.log2(heard.hz) : undefined });
-    const keep = this.now - Math.max(s.holdS, s.commitS) - 1;
+    const keep = this.now - Math.max(s.holdS, s.commitS, s.returnS) - 1;
     while (this.readings[0]!.at < keep) this.readings.shift();
 
     if (this.phase === "listening") {
@@ -126,8 +129,14 @@ export class Guide {
       const off = centsBetween(this.hz!, this.target!), most = s.glideCentsPerS * seconds;
       this.hz = this.hz! * 2 ** (Math.max(-most, Math.min(most, off)) / 1200);
     } else if (this.phase === "fading") {
+      const back = this.leaving ? undefined : this.steady(s.returnS, 0.9);
+      if (back !== undefined && loud) {
+        // Only the wait is skipped: the tone still moves at its speed. What was sung before the fade is forgotten, or it could pull the tone back.
+        this.target = back; this.quiet = 0; this.phase = "sounding"; this.readings = this.readings.filter((r) => r.at >= this.now - s.returnS);
+        return;
+      }
       this.level = Math.max(0, this.level - fade);
-      if (this.level === 0) { this.hz = this.target = undefined; this.readings = []; this.phase = this.locked ? "listening" : "dormant"; }
+      if (this.level === 0) { this.hz = this.target = undefined; this.readings = []; this.leaving = false; this.phase = this.locked ? "listening" : "dormant"; }
     }
   }
 }

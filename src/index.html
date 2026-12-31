@@ -52,6 +52,7 @@ select{font:inherit;width:100%;min-height:48px;margin-top:8px;padding:8px;border
 <label>Threshold <output></output><small>Quieter than this is ignored. It is the mark on the level bar.</small><input type="range" data-setting="thresholdDb" min="-80" max="-10" step="1"></label>
 <label>Wait before the tone starts <output></output><input type="range" data-setting="commitS" min="1" max="15" step="0.5"></label>
 <label>Wait before it follows a new pitch <output></output><input type="range" data-setting="holdS" min="2" max="60" step="1"></label>
+<label>Wait before voices stop a fade out <output></output><input type="range" data-setting="returnS" min="0.5" max="10" step="0.5"></label>
 <label>How fast it moves <output></output><small>100 cents is a semitone.</small><input type="range" data-setting="glideCentsPerS" min="1" max="100" step="1"></label>
 <label>Fade in and out <output></output><input type="range" data-setting="fadeS" min="0.5" max="20" step="0.5"></label>
 <label>Quiet before it fades out <output></output><small>Or with no clear pitch. Long enough for the chanters to breathe.</small><input type="range" data-setting="quietS" min="0.5" max="20" step="0.5"></label>
