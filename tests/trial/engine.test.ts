@@ -36,7 +36,7 @@ test("it starts only after a steady pitch above the threshold, and fades in from
 });
 test("it follows a new pitch only after the wait, never faster than the glide, and its output stays full", () => {
   const g = guide(); run(g, 40, 220);
-  run(g, 18, 233.08); near(g.hz, 220, 1);
+  run(g, 15, 233.08); near(g.hz, 220, 1);
   let before = g.hz!, most = 0;
   run(g, 60, 233.08, -20, () => { most = Math.max(most, Math.abs(centsBetween(before, g.hz!))); before = g.hz!; assert.equal(g.level, 1); });
   near(g.hz, 233.08, 2); assert.ok(most <= DEFAULTS.glideCentsPerS * 0.1 + 1e-6);
@@ -44,7 +44,7 @@ test("it follows a new pitch only after the wait, never faster than the glide, a
 test("a breath does not stop it; a quiet room fades it out, and it starts again only from a new steady pitch", () => {
   const g = guide(); run(g, 10, 220);
   run(g, 2, undefined, -70); assert.equal(g.phase, "sounding");
-  run(g, 1, 220); run(g, 4.2, undefined, -70); assert.equal(g.phase, "fading");
+  run(g, 1, 220); run(g, 6.2, undefined, -70); assert.equal(g.phase, "fading");
   run(g, 3.2, undefined, -70); assert.deepEqual([g.phase, g.level, g.hz], ["listening", 0, undefined]);
   run(g, 7, 196); near(g.hz, 196, 1); assert.equal(g.level, 1);
 });
@@ -55,6 +55,6 @@ test("unlocking fades it out to silence, then nothing brings it back", () => {
   run(g, 20, 220); assert.equal(g.phase, "dormant");
 });
 test("a loud room with no clear pitch keeps the tone or fades it, as chosen", () => {
-  const a = guide(); run(a, 10, 220); run(a, 30, undefined); assert.equal(a.phase, "sounding"); near(a.hz, 220, 1);
-  const b = guide({ unclear: "fade" }); run(b, 10, 220); run(b, 5, undefined); assert.equal(b.phase, "fading");
+  const a = guide({ unclear: "hold" }); run(a, 10, 220); run(a, 30, undefined); assert.equal(a.phase, "sounding"); near(a.hz, 220, 1);
+  const b = guide({ unclear: "fade" }); run(b, 10, 220); run(b, 6.2, undefined); assert.equal(b.phase, "fading");
 });

@@ -16,7 +16,7 @@ test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake
 test("lock finds the voice's pitch and holds it at full output; unlock fades to silence", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem("resonance-trial", JSON.stringify({ commitS: 1, fadeS: 1 })));
+  await page.addInitScript(() => localStorage.setItem("resonance-trial", JSON.stringify({ thresholdDb: -45, commitS: 1, fadeS: 1 })));
   await page.goto("/");
   await expect(page.locator("#phase")).toHaveText("Unlocked");
   await page.getByRole("button", { name: "Lock", exact: true }).click();

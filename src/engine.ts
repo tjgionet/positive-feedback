@@ -11,7 +11,8 @@ export interface Settings {
   /** What a loud room with no clear pitch does to the tone. */ unclear: "hold" | "fade";
   /** Whether the guide's own tone, back through the microphone, counts as the room. */ own: "hear" | "ignore";
 }
-export const DEFAULTS: Settings = { thresholdDb: -45, commitS: 3, holdS: 25, glideCentsPerS: 5, fadeS: 3, quietS: 4, unclear: "hold", own: "hear" };
+/** What the owner chose in the trial of 2026-12-31. */
+export const DEFAULTS: Settings = { thresholdDb: -20, commitS: 3, holdS: 20, glideCentsPerS: 5, fadeS: 3, quietS: 6, unclear: "fade", own: "ignore" };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 
