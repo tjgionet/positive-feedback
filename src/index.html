@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resonance guide</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#16201d;--panel:#1f2c28;--line:#3b4d47;--ink:#eef3ef;--soft:#a9b9b1;--tone:#e8b65a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:24px 20px 56px}
+h1{font-size:20px;margin:0 0 20px}h2{font-size:18px;margin:36px 0 4px}
+p{margin:0 0 12px}.soft{color:var(--soft)}
+#now{text-align:center;padding:28px 16px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+#now .hz{font-size:clamp(56px,18vw,96px);line-height:1;font-weight:300;font-variant-numeric:tabular-nums;margin:10px 0 4px}
+[data-phase=sounding] #now .hz{color:var(--tone)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 18px;cursor:pointer}
+#lock{width:100%;min-height:72px;margin-top:20px;border:0;background:var(--tone);color:#241a05;font-size:24px;font-weight:650}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#bar{position:relative;height:14px;border-radius:7px;background:var(--panel);border:1px solid var(--line);margin:18px 0 8px}
+#level{height:100%;border-radius:7px;background:var(--soft);width:0}
+#mark{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--tone)}
+dl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 20px;margin:14px 0 0}dt{color:var(--soft);font-size:15px}dd{margin:0;font-variant-numeric:tabular-nums}
+label{display:block;padding:14px 0;border-top:1px solid var(--line)}
+label output{float:right;font-variant-numeric:tabular-nums}
+label small{display:block;color:var(--soft);font-size:15px}
+input[type=range]{width:100%;height:32px;accent-color:var(--tone)}
+select{font:inherit;width:100%;min-height:48px;margin-top:8px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#problem:not(:empty){margin-top:14px;padding:12px;border-radius:10px;background:#5a2520}
+</style>
+</head>
+<body>
+<main>
+<h1>Resonance guide</h1>
+<section id="now">
+  <div id="phase" role="status">Unlocked</div>
+  <div class="hz"><span id="playing">–</span></div>
+  <div class="soft">Hz playing</div>
+</section>
+<button id="lock" type="button">Lock</button>
+<p id="problem" role="alert"></p>
+<div id="bar" aria-hidden="true"><div id="level"></div><div id="mark"></div></div>
+<dl><div><dt>Heard</dt><dd id="heard">no clear pitch</dd></div><div><dt>Heard against played</dt><dd id="off">–</dd></div><div><dt>Room level</dt><dd id="db">–</dd></div><div><dt>Output</dt><dd id="output">0%</dd></div></dl>
+
+<h2>Before you start</h2>
+<p class="soft">The tone plays at full output, so turn the speaker down first.</p>
+<label>Microphone<small>Do not choose a Bluetooth speaker's own microphone: it makes the speaker sound poor.</small><select id="mic"><option value="">The computer's choice</option></select></label>
+
+<h2>Settings</h2>
+<p class="soft">You can change these while the tone plays. They are kept in this browser.</p>
+<label>Threshold <output></output><small>Quieter than this is ignored. It is the mark on the level bar.</small><input type="range" data-setting="thresholdDb" min="-80" max="-10" step="1"></label>
+<label>Wait before the tone starts <output></output><input type="range" data-setting="commitS" min="1" max="15" step="0.5"></label>
+<label>Wait before it follows a new pitch <output></output><input type="range" data-setting="holdS" min="2" max="60" step="1"></label>
+<label>Wait before voices stop a fade out <output></output><input type="range" data-setting="returnS" min="0.5" max="10" step="0.5"></label>
+<label>How fast it moves <output></output><small>100 cents is a semitone.</small><input type="range" data-setting="glideCentsPerS" min="1" max="100" step="1"></label>
+<label>Fade in and out <output></output><input type="range" data-setting="fadeS" min="0.5" max="20" step="0.5"></label>
+<label>Quiet before it fades out <output></output><small>Or with no clear pitch. Long enough for the chanters to breathe.</small><input type="range" data-setting="quietS" min="0.5" max="20" step="0.5"></label>
+<p><button id="copy" type="button">Copy my settings</button> <button id="reset" type="button">Put them back</button> <span id="copied" role="status"></span></p>
+</main>
+<script type="module" src="/main.ts"></script>
+</body>
+</html>

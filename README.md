@@ -10,3 +10,14 @@ Whatever its outcomes say, it must keep:
 - the [factory's decisions](https://github.com/tjgionet/minimum-viable-factory/tree/main/adr) that have a line `Binds: products`
 
 The factory checks this repository's `main` against them. They are changed there, not here. To be excused from an enterprise requirement for a time, the owner answers it in the factory's console.
+
+## Run it
+
+It listens through the microphone, finds the pitch the voices hold, and plays it. Turn the speaker down, then:
+
+```sh
+npm ci
+npm start    # then open http://localhost:4173 on the same computer
+```
+
+A browser gives a page the microphone only on `localhost` or over https.
