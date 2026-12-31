@@ -50,10 +50,14 @@ async function open() {
   tone.connect(gain).connect(context.destination); tone.start(); source.connect(ear);
   audio = { context, tone, gain, ear, stream, source, samples: new Float32Array(ear.fftSize) };
   stream.getAudioTracks()[0]!.addEventListener("ended", () => { said("The microphone was disconnected."); unlock(); });
-  const chosen = mic.value;
-  mic.replaceChildren(new Option("The computer's choice", ""), ...(await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && d.deviceId !== "default").map((d) => new Option(d.label || "Microphone", d.deviceId)));
-  mic.value = chosen;
+  void listMicrophones().catch(() => {});
   return audio;
+}
+/** Fills the menu. Nothing waits for it: on a Raspberry Pi the browser may never give the list. */
+async function listMicrophones() {
+  const all = await navigator.mediaDevices.enumerateDevices(), chosen = mic.value;
+  mic.replaceChildren(new Option("The computer's choice", ""), ...all.filter((d) => d.kind === "audioinput" && d.deviceId !== "default").map((d) => new Option(d.label || "Microphone", d.deviceId)));
+  mic.value = chosen;
 }
 async function close() {
   const a = audio; audio = undefined;
