@@ -14,6 +14,7 @@ if [ "${1:-}" = cable ]; then
   for a in $(bluetoothctl devices Connected | cut -d' ' -f2); do audio "$a" && bluetoothctl disconnect "$a" >/dev/null; done; sleep 2
   o=$(output cable); [ -n "$o" ] && use "$o" && echo "The guide plays through the headphone socket again, at volume 20."; exit
 fi
+C=~/.config/wireplumber/wireplumber.conf.d; cmp -s ~/resonance-phone/50-resonance.conf $C/50-resonance.conf || { mkdir -p $C; cp ~/resonance-phone/50-resonance.conf $C/; systemctl --user restart wireplumber; sleep 4; }
 rfkill unblock bluetooth; sleep 1; bluetoothctl power on >/dev/null || { echo "Bluetooth did not start on the Pi."; exit 1; }
 echo "Put the speaker in pairing mode now. Looking for 30 seconds..."
 bluetoothctl --timeout 32 scan on >/dev/null 2>&1 & sleep 30
