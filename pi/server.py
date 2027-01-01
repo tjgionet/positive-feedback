@@ -106,8 +106,8 @@ class Phone(Base):
         if not valid(b): return self.send(400, {})
         if b.get("lock") is True: sound()
         with room:
-            count += 1; asks.append((count, b, time.monotonic())); del asks[:-200]; room.notify_all()
-        self.send(200, {})
+            count += 1; asks.append((count, b, time.monotonic())); del asks[:-200]; room.notify_all(); one = count
+        self.send(200, {"id": one})
 
 class Server(ThreadingHTTPServer): daemon_threads = True
 if __name__ == "__main__":

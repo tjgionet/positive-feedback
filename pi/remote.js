@@ -2,13 +2,14 @@
 const $ = (id) => document.getElementById(id), controls = [...document.querySelectorAll("[data-setting]")];
 // Every answer is read, also one that says nothing: the browser sets 2 MB aside for each that is not, and the Pi runs out.
 const call = async (path, o) => { const r = await fetch(path, o), text = await r.text(); return { status: r.status, body: text === "" ? undefined : JSON.parse(text) }; };
+let last = 0, press = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const label = (c) => [...c.parentElement.childNodes].find((n) => n.nodeType === 3)?.textContent.trim() ?? "";
 const state = () => ({
+  done: last, // the last thing asked that these settings already show
   locked: $("lock").dataset.on === "yes", phase: $("phase").textContent, playing: $("playing").textContent, heard: $("heard").textContent, room: $("db").textContent, output: $("output").textContent, problem: $("problem").textContent,
   settings: controls.map((c) => ({ name: c.dataset.setting, label: label(c), value: Number(c.value), min: Number(c.min), max: Number(c.max), step: Number(c.step), says: c.parentElement.querySelector("output").textContent })),
 });
-let last = 0, press = 0;
 /** Presses until the guide is as asked, or a later press asks for something else. */
 async function lock(want, id) {
   for (let i = 0; i < 20 && id === press && (($("lock").dataset.on === "yes") !== want); i++) { $("lock").click(); await wait(500); if ($("problem").textContent !== "") return; }
