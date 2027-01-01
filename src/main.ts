@@ -99,6 +99,8 @@ function draw(heard: { hz: number | undefined; db: number } | undefined) {
   $("output").textContent = `${Math.round(guide.level * 100)}%`;
   button.textContent = button.dataset["on"] === "yes" ? "Unlock" : "Lock";
 }
+/** Where something else looks after the speaker, as on the Raspberry Pi, it says here whether the speaker is there. */
+document.addEventListener("speaker", (e) => { guide.silenced = (e as CustomEvent<unknown>).detail === false; });
 let last = performance.now();
 setInterval(() => {
   const now = performance.now(), seconds = Math.min(1.5, (now - last) / 1000);

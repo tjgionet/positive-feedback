@@ -9,8 +9,8 @@ export interface Settings {
   fadeS: number;
   /** Seconds the room may be under the threshold, or without a clear pitch, before the tone fades out. */ quietS: number;
 }
-/** What the owner chose in the trial of 2026-12-31. */
-export const DEFAULTS: Settings = { thresholdDb: -55, commitS: 5.5, holdS: 21, returnS: 8, glideCentsPerS: 79, fadeS: 12, quietS: 6 };
+/** What the owner chose on the Pi on 2027-01-01. */
+export const DEFAULTS: Settings = { thresholdDb: -56, commitS: 4.5, holdS: 11, returnS: 10, glideCentsPerS: 81, fadeS: 12, quietS: 6 };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 
@@ -82,6 +82,8 @@ export class Guide {
   target: number | undefined;
   /** 0 is silence, 1 is full output. It moves only in a fade. */
   level = 0;
+  /** The speaker is gone: silence. When it is back, the tone fades in from nothing. */
+  silenced = false;
   private locked = false;
   /** The fade out that unlocking began: voices do not stop it. */
   private leaving = false;
@@ -114,6 +116,7 @@ export class Guide {
   step(seconds: number, heard: Heard) {
     const s = this.settings, fade = seconds / Math.max(s.fadeS, 0.05), loud = heard.db >= s.thresholdDb;
     this.now += seconds;
+    if (this.silenced) this.level = 0;
     this.readings.push({ at: this.now, cents: loud && heard.hz !== undefined ? 1200 * Math.log2(heard.hz) : undefined });
     const keep = this.now - Math.max(s.holdS, s.commitS, s.returnS) - 1;
     while (this.readings[0]!.at < keep) this.readings.shift();
@@ -122,7 +125,7 @@ export class Guide {
       const hz = this.steady(s.commitS, 0.9);
       if (hz !== undefined && loud) { this.hz = this.target = hz; this.quiet = 0; this.phase = "sounding"; }
     } else if (this.phase === "sounding") {
-      this.level = Math.min(1, this.level + fade);
+      if (!this.silenced) this.level = Math.min(1, this.level + fade);
       this.quiet = !loud || heard.hz === undefined ? this.quiet + seconds : 0;
       if (this.quiet >= s.quietS) { this.phase = "fading"; return; }
       this.target = this.steady(s.holdS, 0.7) ?? this.target;

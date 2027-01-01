@@ -41,11 +41,25 @@ function setting(s, done) {
   if (has || late) { unset.delete(s.name); if (late) l.querySelector("small").textContent = "Not set: the guide did not get it. Try again."; }
   if (!unset.has(s.name)) { l.querySelector("input").value = s.value; l.querySelector("output").textContent = s.says; }
 }
+let open = false; // the list of speakers is shown once asked for
+const speak = async (body) => { try { const r = await post("/speaker", body); if (r.status === 401) enter(true); else if (!r.ok) $("note").textContent = "Not now. Try again in a moment."; } catch { $("note").textContent = "The Pi did not get that. Press again."; } await look(); };
+$("look").addEventListener("click", () => { open = true; $("look").disabled = true; void speak({ look: true }); });
+let drawn = "";
+function speaker(s, isLocked) {
+  $("speaker").hidden = !s; $("silent").hidden = !s || s.ready || s.busy !== ""; if (!s) return;
+  const not = s.bluetooth ? `${s.name} is not connected. The guide is silent until it is back.` : "The headphone socket is not ready.";
+  $("silent").textContent = not; $("through").textContent = s.busy ? `Connecting to ${s.busy}…` : `${s.name}: ${s.ready ? "connected" : "not connected"}`;
+  const may = !(isLocked && s.ready) && !s.busy; $("look").disabled = !may || s.looking; $("look").textContent = s.looking ? "Looking… put the speaker in pairing mode" : "Find a speaker"; $("first").hidden = !(isLocked && s.ready);
+  $("note").textContent = s.note;
+  const list = open ? [...s.found.map((f) => ({ id: f.address, name: f.name, says: f.chosen ? "In use" : f.known ? "Used before" : "New", off: f.chosen && s.ready })), { id: "cable", name: "Headphone socket", says: s.bluetooth ? "On the Pi" : "In use", off: !s.bluetooth }] : [];
+  const now = JSON.stringify([list, may]); if (now === drawn) return; drawn = now; // made again only when it changes, so a finger does not miss
+  $("found").replaceChildren(...list.map((f) => { const b = document.createElement("button"), t = document.createElement("span"); b.type = "button"; b.className = "plain"; b.disabled = !may || f.off; t.textContent = f.says; b.append(f.name, t); b.addEventListener("click", () => void speak({ use: f.id })); return b; }));
+}
 const nothing = (text) => { $("phase").textContent = text; for (const i of ["playing", "heard", "room", "output"]) $(i).textContent = "–"; $("lock").disabled = true; };
 async function look() {
   let r; try { r = await fetch("/state", { signal: AbortSignal.timeout(4000) }); } catch { nothing("No connection to the Pi"); return; }
   if (r.status === 401) { await r.text(); enter(true); return; }
-  const g = (await r.json()).guide; enter(false);
+  const all = await r.json(), g = all.guide; enter(false); speaker(all.speaker, g?.locked);
   if (!g) { nothing("The guide is not running on the Pi"); return; }
   const changed = g.locked !== locked; locked = g.locked;
   for (const i of ["phase", "playing", "heard", "room", "output"]) $(i).textContent = g[i];

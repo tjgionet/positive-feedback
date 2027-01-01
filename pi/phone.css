@@ -7,3 +7,4 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--key);outline-of
 dl{margin:1rem 0}dl div,.name{display:flex;justify-content:space-between;gap:1rem}dl div{padding:.5rem 0;border-bottom:1px solid var(--line)}dd{margin:0;font-variant-numeric:tabular-nums}
 #settings label{display:block;padding:.75rem 0;border-bottom:1px solid var(--line)}input[type=range]{width:100%;height:2.75rem;margin:0;accent-color:var(--key)}
 #pin{display:block;width:100%;margin:.25rem 0 1rem;padding:.75rem;border:1px solid var(--line);border-radius:.75rem;background:transparent;color:inherit;font-size:2rem;letter-spacing:.3em;text-align:center}
+button.plain{min-height:3rem;margin:.5rem 0 0;border:1px solid var(--key);background:transparent;color:var(--key);font-size:1.0625rem}#found button{text-align:left;padding:.5rem 1rem}#found span{display:block;font-weight:400;font-size:.9rem;color:var(--soft)}

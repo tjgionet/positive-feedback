@@ -2,9 +2,10 @@
 """The phone page of the Resonance Guide trial. Only Python's own library.
 Port 4173 answers only this Pi: the guide's page, and the messages between it and here.
 Port 8080 answers the local network: the phone's page, behind a PIN."""
-import hmac, json, os, re, secrets, subprocess, threading, time
+import hmac, json, os, re, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from speakers import Speakers
 
 HERE = Path(__file__).resolve().parent
 LOCAL, PHONE = int(os.environ.get("LOCAL_PORT", 4173)), int(os.environ.get("PHONE_PORT", 8080))
@@ -26,8 +27,12 @@ RUN = secrets.token_hex(8)              # counts begin again when this program d
 sessions: dict[str, float] = {}
 wrong: list[tuple[float, str]] = []    # wrong PINs: when, and from where
 
-def sound():
-    if not QUIET: subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"], timeout=5, check=False)
+def add(ask: dict) -> int:
+    global count
+    with room: count += 1; asks.append((count, ask, time.monotonic())); del asks[:-200]; room.notify_all(); return count
+def locked() -> bool:
+    with room: return bool(told and told.get("locked")) and time.monotonic() - told_at < 4
+speakers = None if QUIET else Speakers(HERE / "speaker.json", locked, lambda: add({"lock": False}))
 
 def valid(ask) -> bool:
     if not isinstance(ask, dict): return False
@@ -73,7 +78,7 @@ class Guide(Base):
         b = self.body()
         if self.path != "/agent/state" or not isinstance(b, dict): return self.send(400)
         with room: told, told_at = b, time.monotonic()
-        self.send(200, {})
+        self.send(200, {"speaker": speakers is None or speakers.ready})
 
 class Phone(Base):
     """For phones on the local network."""
@@ -87,9 +92,8 @@ class Phone(Base):
         if self.path != "/state": return self.send(404)
         if not self.known(): return self.send(401, {})
         with room: fresh = told is not None and time.monotonic() - told_at < 4; s = told if fresh else None
-        self.send(200, {"guide": s})
+        self.send(200, {"guide": s, "speaker": speakers and speakers.says()})
     def do_POST(self):
-        global count
         b = self.body()
         if self.path == "/pin":
             now, who = time.time(), self.client_address[0]
@@ -101,15 +105,18 @@ class Phone(Base):
                 for k in [k for k, v in sessions.items() if v < now]: del sessions[k]
                 key = secrets.token_urlsafe(32); sessions[key] = now + 12 * 3600
             return self.send(200, {}, more=[("Set-Cookie", f"guide={key}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200")])
-        if self.path != "/ask": return self.send(404)
+        if self.path not in ("/ask", "/speaker"): return self.send(404)
         if not self.known(): return self.send(401, {})
+        if self.path == "/speaker":
+            if speakers is None or not isinstance(b, dict): return self.send(400, {})
+            done = speakers.look() if b == {"look": True} else speakers.use(b["use"]) if set(b) == {"use"} and isinstance(b["use"], str) else False
+            return self.send(200 if done else 409, {})
         if not valid(b): return self.send(400, {})
-        if b.get("lock") is True: sound()
-        with room:
-            count += 1; asks.append((count, b, time.monotonic())); del asks[:-200]; room.notify_all(); one = count
-        self.send(200, {"id": one})
+        if b.get("lock") is True and speakers: speakers.unmute()
+        self.send(200, {"id": add(b)})
 
 class Server(ThreadingHTTPServer): daemon_threads = True
 if __name__ == "__main__":
+    if speakers: speakers.start()
     phone = Server(("0.0.0.0", PHONE), Phone); threading.Thread(target=phone.serve_forever, daemon=True).start()
     Server(("127.0.0.1", LOCAL), Guide).serve_forever()
