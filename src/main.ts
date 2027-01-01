@@ -101,12 +101,15 @@ function draw(heard: { hz: number | undefined; db: number } | undefined) {
 }
 /** Where something else looks after the speaker, as on the Raspberry Pi, it says here whether the speaker is there. */
 document.addEventListener("speaker", (e) => { guide.silenced = (e as CustomEvent<unknown>).detail === false; });
-let last = performance.now();
+let last = performance.now(), heardAt = -1, still = 0;
 setInterval(() => {
   const now = performance.now(), seconds = Math.min(1.5, (now - last) / 1000);
   last = now;
   if (audio === undefined || guide.phase === "dormant") return;
   const { context, ear, samples, tone, gain } = audio;
+  // The sound's own clock stands still when the computer's sound has stopped: nothing is heard or played then, whatever the guide believes.
+  still = context.currentTime === heardAt ? still + seconds : 0; heardAt = context.currentTime;
+  if (still >= 5) { still = 0; guide.level = 0; unlock(); void close(); said("The sound stopped working, so the guide unlocked itself. Press Lock to start it again."); return; }
   // A browser calls a page it does not show only once a second: what it plays then takes as long as the step it is for.
   const over = Math.max(0.12, seconds), to = (p: AudioParam, v: number) => { const at = context.currentTime, from = p.value; p.cancelScheduledValues(at); p.setValueAtTime(from, at); p.linearRampToValueAtTime(v, at + over); };
   ear.getFloatTimeDomainData(samples);

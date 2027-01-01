@@ -19,7 +19,7 @@ try {
   for (const p of ["/pin/", "/server.py", "/../pin", "/agent/now", "/agent/next?after=0", "/site/main.js"]) assert.equal((await fetch(PHONE + p)).status, 404, p);
   assert.equal((await post("/agent/state", {})).status, 404); console.log("ok  without the PIN nothing is told or done, and no file or inner address is served");
   const errors: string[] = [], open = async (o = {}) => { const p = await (await browser.newContext(o)).newPage(); p.on("pageerror", (e) => errors.push(e.message)); return p; };
-  const guide = await open(); await guide.goto(GUIDE);
+  const guide = await open(); await guide.addInitScript(() => { const Real = AudioContext, w = window as unknown as { AudioContext: unknown; made: AudioContext }; w.AudioContext = class extends Real { constructor() { super(); w.made = this; } }; }); await guide.goto(GUIDE);
   const enter = async () => { const p = await open(devices["Pixel 7"]); await p.goto(PHONE); await p.getByLabel("PIN").fill(pin); await p.getByRole("button", { name: "Open" }).click(); await p.locator("#guide").waitFor(); return p; };
   const one = await enter(), two = await enter(), phase = (p: typeof one) => p.locator("#phase").textContent();
   const button = (p: typeof one, name: string) => p.getByRole("button", { name, exact: true });
@@ -44,6 +44,10 @@ try {
   await button(again, "Lock").click(); await until("a phone says when the guide does not do what was pressed", async () => /did not do that/.test(await again.locator("#problem").textContent() ?? ""), 15_000);
   await guide.unroute("**/agent/next*"); await new Promise((r) => setTimeout(r, 2500)); assert.equal(await phase(guide), "Unlocked"); console.log("ok  and the guide does not do it late");
   await button(again, "Lock").click(); await until("pressed again it is done, and the phone no longer says so", async () => await button(again, "Unlock").isEnabled() && (await again.locator("#problem").textContent()) === ""); await button(again, "Unlock").click();
+  await until("unlocked once more", async () => (await phase(guide)) === "Unlocked" && await button(again, "Lock").isEnabled()); await button(again, "Lock").click(); await until("listening", async () => await button(again, "Unlock").isEnabled());
+  await new Promise((r) => setTimeout(r, 7000)); assert.notEqual(await phase(guide), "Unlocked"); await guide.evaluate(() => (window as unknown as { made: AudioContext }).made.suspend());
+  await until("when the computer's sound stops, the guide unlocks and the phone says why", async () => await button(again, "Lock").isEnabled() && /sound stopped working/.test(await again.locator("#problem").textContent() ?? ""));
+  await button(again, "Lock").click(); await until("and it can be locked again", async () => await button(again, "Unlock").isEnabled() && (await again.locator("#problem").textContent()) === "" && /dB/.test(await again.locator("#room").textContent() ?? "")); await button(again, "Unlock").click();
   await guide.close(); await until("a phone says when the guide is not running", async () => (await phase(again)) === "The guide is not running on the Pi");
   const codes: number[] = []; for (let i = 0; i < 7; i++) codes.push((await post("/pin", { pin: i === 6 ? pin : "nope" })).status); assert.deepEqual(codes, [403, 403, 403, 403, 403, 429, 429]);
   assert.ok(await button(again, "Unlock").or(button(again, "Lock")).isVisible()); console.log("ok  five wrong PINs close the door for a while, not to a phone already in");
