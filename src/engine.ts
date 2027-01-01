@@ -10,7 +10,7 @@ export interface Settings {
   /** Seconds the room may be under the threshold, or without a clear pitch, before the tone fades out. */ quietS: number;
 }
 /** What the owner chose in the trial of 2026-12-31. */
-export const DEFAULTS: Settings = { thresholdDb: -55, commitS: 5.5, holdS: 21, returnS: 8, glideCentsPerS: 79, fadeS: 3, quietS: 6 };
+export const DEFAULTS: Settings = { thresholdDb: -55, commitS: 5.5, holdS: 21, returnS: 8, glideCentsPerS: 79, fadeS: 12, quietS: 6 };
 
 export const centsBetween = (from: number, to: number) => 1200 * Math.log2(to / from);
 

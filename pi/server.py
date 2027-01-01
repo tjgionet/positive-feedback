@@ -19,7 +19,8 @@ def pin() -> str:
 PIN = pin()
 
 room = threading.Condition()
-asks: list[tuple[int, dict]] = []      # the last things asked, oldest first
+asks: list[tuple[int, dict, float]] = []  # the last things asked, oldest first, and when
+FRESH = 5                               # seconds: what the guide did not fetch by then is not done late, for the phone says it was not done
 count, told, told_at = 0, None, 0.0
 RUN = secrets.token_hex(8)              # counts begin again when this program does, so a count is only good with this
 sessions: dict[str, float] = {}
@@ -63,9 +64,9 @@ class Guide(Base):
             if not m: return self.send(400)
             after = int(m[1]) if m[2] == RUN else 0
             with room:
-                room.wait_for(lambda: count > after, timeout=20)
-                one = next((a for a in asks if a[0] > after), None)
-            return self.send(204) if one is None else self.send(200, {"id": one[0], "run": RUN, "ask": one[1]})
+                first = lambda: next((a for a in asks if a[0] > after and time.monotonic() - a[2] < FRESH), None)
+                one = room.wait_for(first, timeout=20)
+            return self.send(204) if not one else self.send(200, {"id": one[0], "run": RUN, "ask": one[1]})
         self.send(404)
     def do_POST(self):
         global told, told_at
@@ -105,7 +106,7 @@ class Phone(Base):
         if not valid(b): return self.send(400, {})
         if b.get("lock") is True: sound()
         with room:
-            count += 1; asks.append((count, b)); del asks[:-200]; room.notify_all()
+            count += 1; asks.append((count, b, time.monotonic())); del asks[:-200]; room.notify_all()
         self.send(200, {})
 
 class Server(ThreadingHTTPServer): daemon_threads = True

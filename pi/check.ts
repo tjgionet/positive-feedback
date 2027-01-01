@@ -40,6 +40,10 @@ try {
   await until("after the server restarts, the PIN is asked for", async () => two.locator("#enter").isVisible());
   const again = await enter(); await until("and the guide is still locked and can be unlocked", async () => await button(again, "Unlock").isEnabled()); await button(again, "Unlock").click(); await until("unlocked", async () => (await phase(guide)) === "Unlocked");
   await guide.reload(); await new Promise((r) => setTimeout(r, 2500)); assert.equal(await phase(guide), "Unlocked"); console.log("ok  a guide that starts again starts unlocked");
+  await guide.route("**/agent/next*", (r) => r.abort()); await guide.reload(); await until("the phone finds the guide again", async () => await button(again, "Lock").isEnabled());
+  await button(again, "Lock").click(); await until("a phone says when the guide does not do what was pressed", async () => /did not do that/.test(await again.locator("#problem").textContent() ?? ""), 15_000);
+  await guide.unroute("**/agent/next*"); await new Promise((r) => setTimeout(r, 2500)); assert.equal(await phase(guide), "Unlocked"); console.log("ok  and the guide does not do it late");
+  await button(again, "Lock").click(); await until("pressed again it is done, and the phone no longer says so", async () => await button(again, "Unlock").isEnabled() && (await again.locator("#problem").textContent()) === ""); await button(again, "Unlock").click();
   await guide.close(); await until("a phone says when the guide is not running", async () => (await phase(again)) === "The guide is not running on the Pi");
   const codes: number[] = []; for (let i = 0; i < 7; i++) codes.push((await post("/pin", { pin: i === 6 ? pin : "nope" })).status); assert.deepEqual(codes, [403, 403, 403, 403, 403, 429, 429]);
   assert.ok(await button(again, "Unlock").or(button(again, "Lock")).isVisible()); console.log("ok  five wrong PINs close the door for a while, not to a phone already in");
