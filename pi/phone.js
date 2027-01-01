@@ -1,6 +1,6 @@
 // The phone's page. It shows only what the guide says it is doing, never what was pressed.
 const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const post = async (path, body) => { const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); await r.text(); return r; }; // read, or the browser keeps memory for it
 const enter = (yes) => { $("enter").hidden = !yes; $("guide").hidden = yes; };
 let locked = false, asked = 0, held = new Map(); // held: a setting under the finger, or just let go, is not moved by what the guide says
 $("enter").addEventListener("submit", async (e) => {
@@ -24,7 +24,7 @@ function setting(s) {
 const nothing = (text) => { $("phase").textContent = text; for (const i of ["playing", "heard", "room", "output"]) $(i).textContent = "–"; $("lock").disabled = true; };
 async function look() {
   let r; try { r = await fetch("/state", { signal: AbortSignal.timeout(4000) }); } catch { nothing("No connection to the Pi"); return; }
-  if (r.status === 401) { enter(true); return; }
+  if (r.status === 401) { await r.text(); enter(true); return; }
   const g = (await r.json()).guide; enter(false);
   if (!g) { nothing("The guide is not running on the Pi"); return; }
   const changed = g.locked !== locked; locked = g.locked;
