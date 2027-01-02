@@ -49,7 +49,7 @@ async function open() {
   gain.gain.value = 0; ear.fftSize = 8192;
   tone.connect(gain).connect(context.destination); tone.start(); source.connect(ear);
   audio = { context, tone, gain, ear, stream, source, samples: new Float32Array(ear.fftSize) };
-  stream.getAudioTracks()[0]!.addEventListener("ended", () => { said("The microphone was disconnected."); unlock(); });
+  stream.getAudioTracks()[0]!.addEventListener("ended", () => { said("The microphone was unplugged, so the guide unlocked itself. Plug it in, then press Lock to start again."); unlock(); });
   void listMicrophones().catch(() => {});
   return audio;
 }
