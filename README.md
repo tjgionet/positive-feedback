@@ -28,7 +28,7 @@ It needs Raspberry Pi OS with its desktop (for Chromium, Python, PipeWire and Ne
 
 ```sh
 node pi/build.ts out                          # everything the Pi needs, as plain files
-scp -r out/. user@raspberrypi.local:resonance-phone/
+scp -r out user@raspberrypi.local:resonance-phone    # the folder must not be there yet
 ```
 
 Then on the Pi:
