@@ -1,0 +1,13 @@
+[Unit]
+Description=The Resonance Guide, for a phone
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/resonance-phone/start.sh
+ExecStop=%h/resonance-phone/stop.sh
+
+[Install]
+WantedBy=default.target

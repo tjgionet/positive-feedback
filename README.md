@@ -21,3 +21,22 @@ npm start    # then open http://localhost:4173 on the same computer
 ```
 
 A browser gives a page the microphone only on `localhost` or over https.
+
+## Run it on a Raspberry Pi, from a phone
+
+It needs Raspberry Pi OS with its desktop (for Chromium, Python, PipeWire and NetworkManager), a USB microphone, and a speaker by cable or Bluetooth. From this folder, with the Pi's own user and name:
+
+```sh
+node pi/build.ts out                          # everything the Pi needs, as plain files
+scp -r out/. user@raspberrypi.local:resonance-phone/
+```
+
+Then on the Pi:
+
+```sh
+mkdir -p ~/.config/systemd/user && cp ~/resonance-phone/resonance-guide.service ~/.config/systemd/user/
+sudo ~/resonance-phone/network.sh setup       # starts it with the Pi, and makes the Pi's own Wi-Fi where it knows none
+~/resonance-phone/start.sh
+```
+
+On the phone, open port 8080 of the Pi. The PIN is in `~/resonance-phone/pin`.
