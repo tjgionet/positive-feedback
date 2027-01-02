@@ -40,3 +40,15 @@ sudo ~/resonance-phone/network.sh setup       # starts it with the Pi, and makes
 ```
 
 On the phone, open port 8080 of the Pi. The PIN is in `~/resonance-phone/pin`.
+
+If the server or the browser ends, it is started again. A server that stays away for 30 seconds makes the guide unlock itself, so a tone never plays on with no phone able to stop it.
+
+## Known limits
+
+Found in the review of 2027-01-02, and not promises:
+
+- After 30 wrong PINs in 10 minutes, from any phones, nobody can sign in for the rest of them. A phone that is signed in stays so.
+- When the server is started again, phones give the PIN again.
+- The tests make up the Pi's Bluetooth, sound, Wi-Fi and microphone. Its own Wi-Fi, and never using a speaker's microphone, are tested mostly by the settings the Pi is given; the owner tried both on a real one. An hour is tested by as much talk as one brings, in less time.
+- The type check covers `src/` and `tests/`, and not the programs in `pi/`.
+- Not tried on a real Pi: a tone that plays for an hour, a second Bluetooth speaker, and these steps on a new one.

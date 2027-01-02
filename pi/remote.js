@@ -1,7 +1,8 @@
 // Runs in the guide's page on the Pi. It does what the phone asks, by pressing the page's own controls, and says what the guide is doing.
 const $ = (id) => document.getElementById(id), controls = [...document.querySelectorAll("[data-setting]")];
 // Every answer is read, also one that says nothing: the browser sets 2 MB aside for each that is not, and the Pi runs out.
-const call = async (path, o) => { const r = await fetch(path, o), text = await r.text(); return { status: r.status, body: text === "" ? undefined : JSON.parse(text) }; };
+// One that takes longer than it may has failed: a server that hangs is as good as gone.
+const call = async (path, o, most = 4000) => { const r = await fetch(path, { ...o, signal: AbortSignal.timeout(most) }), text = await r.text(); return { status: r.status, body: text === "" ? undefined : JSON.parse(text) }; };
 let last = 0, press = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const label = (c) => [...c.parentElement.childNodes].find((n) => n.nodeType === 3)?.textContent.trim() ?? "";
@@ -18,7 +19,7 @@ async function obey() {
   let run; while (run === undefined) { try { ({ id: last, run } = (await call("/agent/now")).body); } catch { await wait(1000); } } // What was asked before this page opened is not done: the guide starts silent.
   for (;;) {
     try {
-      const r = await call(`/agent/next?after=${last}&run=${run}`);
+      const r = await call(`/agent/next?after=${last}&run=${run}`, {}, 30_000);
       if (r.status !== 200) { if (r.status !== 204) await wait(1000); continue; }
       const got = r.body, ask = got.ask; last = got.id; run = got.run;
       if (typeof ask.lock === "boolean") void lock(ask.lock, ++press);
@@ -27,5 +28,7 @@ async function obey() {
     } catch { await wait(1000); }
   }
 }
-async function tell() { for (;;) { try { const r = await call("/agent/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(state()) }); for (const what of ["speaker", "microphone"]) if (typeof r.body?.[what] === "boolean") document.dispatchEvent(new CustomEvent(what, { detail: r.body[what] })); } catch { /* the next one says it */ } await wait(400); } }
+const ALONE = 30_000; // without the server this long, no phone can stop the tone: the guide fades out by itself. It is started again well within this.
+let answered = performance.now();
+async function tell() { for (;;) { try { const r = await call("/agent/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(state()) }); answered = performance.now(); for (const what of ["speaker", "microphone"]) if (typeof r.body?.[what] === "boolean") document.dispatchEvent(new CustomEvent(what, { detail: r.body[what] })); } catch { if (performance.now() - answered > ALONE) document.dispatchEvent(new CustomEvent("alone")); } await wait(400); } }
 void obey(); void tell();
