@@ -27,5 +27,5 @@ async function obey() {
     } catch { await wait(1000); }
   }
 }
-async function tell() { for (;;) { try { const r = await call("/agent/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(state()) }); if (typeof r.body?.speaker === "boolean") document.dispatchEvent(new CustomEvent("speaker", { detail: r.body.speaker })); } catch { /* the next one says it */ } await wait(400); } }
+async function tell() { for (;;) { try { const r = await call("/agent/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(state()) }); for (const what of ["speaker", "microphone"]) if (typeof r.body?.[what] === "boolean") document.dispatchEvent(new CustomEvent(what, { detail: r.body[what] })); } catch { /* the next one says it */ } await wait(400); } }
 void obey(); void tell();

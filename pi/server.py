@@ -9,6 +9,7 @@ from speakers import Speakers
 
 HERE = Path(__file__).resolve().parent
 LOCAL, PHONE = int(os.environ.get("LOCAL_PORT", 4173)), int(os.environ.get("PHONE_PORT", 8080))
+SOUND = Path(os.environ.get("SOUND_DIR", "/proc/asound"))  # the sound devices plugged in, as Linux lists them
 QUIET = os.environ.get("QUIET") == "1"  # a test without sound
 
 def pin() -> str:
@@ -78,7 +79,7 @@ class Guide(Base):
         b = self.body()
         if self.path != "/agent/state" or not isinstance(b, dict): return self.send(400)
         with room: told, told_at = b, time.monotonic()
-        self.send(200, {"speaker": speakers is None or speakers.ready})
+        self.send(200, {"speaker": speakers is None or speakers.ready, "microphone": any(SOUND.glob("card*/pcm*c"))})
 
 class Phone(Base):
     """For phones on the local network."""

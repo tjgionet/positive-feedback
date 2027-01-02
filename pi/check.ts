@@ -1,13 +1,14 @@
 // node pi/check.ts: the phone's page against a real guide page, on this computer, without sound.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, devices } from "@playwright/test";
 const dir = mkdtempSync(join(tmpdir(), "phone-")), GUIDE = "http://127.0.0.1:4273", PHONE = "http://127.0.0.1:8280";
 execFileSync("node", [join(import.meta.dirname, "build.ts"), dir]);
-const start = () => spawn("python3", [join(dir, "server.py")], { env: { ...process.env, QUIET: "1", LOCAL_PORT: "4273", PHONE_PORT: "8280" }, stdio: "inherit" });
+const sound = join(dir, "sound"), micIn = join(sound, "card2", "pcm0c"); mkdirSync(micIn, { recursive: true });
+const start = () => spawn("python3", [join(dir, "server.py")], { env: { ...process.env, QUIET: "1", SOUND_DIR: sound, LOCAL_PORT: "4273", PHONE_PORT: "8280" }, stdio: "inherit" });
 const up = async () => { for (let i = 0; i < 50; i++) { try { await fetch(PHONE); return; } catch { await new Promise((r) => setTimeout(r, 100)); } } throw new Error("the server did not start"); };
 const until = async (what: string, f: () => Promise<boolean>, ms = 12_000) => { const t = Date.now(); while (!(await f())) { if (Date.now() - t > ms) throw new Error(`not so: ${what}`); await new Promise((r) => setTimeout(r, 100)); } console.log(`ok  ${what}`); };
 let server = start();
@@ -19,7 +20,7 @@ try {
   for (const p of ["/pin/", "/server.py", "/../pin", "/agent/now", "/agent/next?after=0", "/site/main.js"]) assert.equal((await fetch(PHONE + p)).status, 404, p);
   assert.equal((await post("/agent/state", {})).status, 404); console.log("ok  without the PIN nothing is told or done, and no file or inner address is served");
   const errors: string[] = [], open = async (o = {}) => { const p = await (await browser.newContext(o)).newPage(); p.on("pageerror", (e) => errors.push(e.message)); return p; };
-  const guide = await open(); await guide.addInitScript(() => { const Real = AudioContext, w = window as unknown as { AudioContext: unknown; made: AudioContext }; w.AudioContext = class extends Real { constructor() { super(); w.made = this; } }; }); await guide.goto(GUIDE);
+  const guide = await open(); await guide.addInitScript(() => { const Real = AudioContext, w = window as unknown as { AudioContext: unknown; made: AudioContext }; w.AudioContext = class extends Real { constructor() { super(); w.made = this; } }; const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = async (c) => { const s = await ask(c); (window as unknown as { heard: MediaStream }).heard = s; return s; }; }); await guide.goto(GUIDE);
   const enter = async () => { const p = await open(devices["Pixel 7"]); await p.goto(PHONE); await p.getByLabel("PIN").fill(pin); await p.getByRole("button", { name: "Open" }).click(); await p.locator("#guide").waitFor(); return p; };
   const one = await enter(), two = await enter(), phase = (p: typeof one) => p.locator("#phase").textContent();
   const button = (p: typeof one, name: string) => p.getByRole("button", { name, exact: true });
@@ -48,6 +49,12 @@ try {
   await new Promise((r) => setTimeout(r, 7000)); assert.notEqual(await phase(guide), "Unlocked"); await guide.evaluate(() => (window as unknown as { made: AudioContext }).made.suspend());
   await until("when the computer's sound stops, the guide unlocks and the phone says why", async () => await button(again, "Lock").isEnabled() && /sound stopped working/.test(await again.locator("#problem").textContent() ?? ""));
   await button(again, "Lock").click(); await until("and it can be locked again", async () => await button(again, "Unlock").isEnabled() && (await again.locator("#problem").textContent()) === "" && /dB/.test(await again.locator("#room").textContent() ?? "")); await button(again, "Unlock").click();
+  await until("unlocked again", async () => await button(again, "Lock").isEnabled()); await button(again, "Lock").click(); await until("locked, to unplug the microphone", async () => await button(again, "Unlock").isEnabled() && /dB/.test(await again.locator("#room").textContent() ?? ""));
+  rmSync(micIn, { recursive: true }); await guide.evaluate(() => (window as unknown as { heard: MediaStream }).heard.getAudioTracks()[0]!.dispatchEvent(new Event("ended")));
+  const problem = async () => await again.locator("#problem").textContent() ?? "";
+  await until("the microphone is unplugged: the guide unlocks and the phone says why", async () => await button(again, "Lock").isEnabled() && /microphone was unplugged/.test(await problem()));
+  await new Promise((r) => setTimeout(r, 3000)); assert.match(await problem(), /microphone was unplugged/); console.log("ok  and goes on saying so while it is out");
+  mkdirSync(micIn); await until("plugged in again, the message goes, and the guide stays unlocked", async () => (await problem()) === "" && await button(again, "Lock").isEnabled());
   await guide.close(); await until("a phone says when the guide is not running", async () => (await phase(again)) === "The guide is not running on the Pi");
   const codes: number[] = []; for (let i = 0; i < 7; i++) codes.push((await post("/pin", { pin: i === 6 ? pin : "nope" })).status); assert.deepEqual(codes, [403, 403, 403, 403, 403, 429, 429]);
   assert.ok(await button(again, "Unlock").or(button(again, "Lock")).isVisible()); console.log("ok  five wrong PINs close the door for a while, not to a phone already in");

@@ -49,7 +49,7 @@ async function open() {
   gain.gain.value = 0; ear.fftSize = 8192;
   tone.connect(gain).connect(context.destination); tone.start(); source.connect(ear);
   audio = { context, tone, gain, ear, stream, source, samples: new Float32Array(ear.fftSize) };
-  stream.getAudioTracks()[0]!.addEventListener("ended", () => { said("The microphone was unplugged, so the guide unlocked itself. Plug it in, then press Lock to start again."); unlock(); });
+  stream.getAudioTracks()[0]!.addEventListener("ended", () => { said(NO_MIC); unlock(); });
   void listMicrophones().catch(() => {});
   return audio;
 }
@@ -64,6 +64,7 @@ async function close() {
   a?.stream.getTracks().forEach((t) => t.stop());
   await a?.context.close();
 }
+const NO_MIC = "The microphone was unplugged, so the guide unlocked itself. Plug it in, then press Lock to start again.";
 const said = (text: string) => { $("problem").textContent = text; };
 const why = (e: unknown) => (e as Error)?.name === "NotAllowedError" ? "The page may not use the microphone. Allow it in the browser, then try again." : `The microphone did not start: ${(e as Error)?.message ?? e}`;
 
@@ -101,6 +102,8 @@ function draw(heard: { hz: number | undefined; db: number } | undefined) {
 }
 /** Where something else looks after the speaker, as on the Raspberry Pi, it says here whether the speaker is there. */
 document.addEventListener("speaker", (e) => { guide.silenced = (e as CustomEvent<unknown>).detail === false; });
+/** And whether a microphone is plugged in: once it is back, the page no longer says that it is gone. */
+document.addEventListener("microphone", (e) => { if ((e as CustomEvent<unknown>).detail === true && $("problem").textContent === NO_MIC) said(""); });
 let last = performance.now(), heardAt = -1, still = 0;
 setInterval(() => {
   const now = performance.now(), seconds = Math.min(1.5, (now - last) / 1000);
