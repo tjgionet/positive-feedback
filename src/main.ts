@@ -104,6 +104,8 @@ function draw(heard: { hz: number | undefined; db: number } | undefined) {
 document.addEventListener("speaker", (e) => { guide.silenced = (e as CustomEvent<unknown>).detail === false; });
 /** And whether a microphone is plugged in: once it is back, the page no longer says that it is gone. */
 document.addEventListener("microphone", (e) => { if ((e as CustomEvent<unknown>).detail === true && $("problem").textContent === NO_MIC) said(""); });
+/** And when no phone can reach the guide any more: a tone that nobody can stop fades out. */
+document.addEventListener("alone", () => { if (button.dataset["on"] === "yes") { said("The phone page stopped working, so the guide unlocked itself. Press Lock to start it again."); unlock(); } });
 let last = performance.now(), heardAt = -1, still = 0;
 setInterval(() => {
   const now = performance.now(), seconds = Math.min(1.5, (now - last) / 1000);
